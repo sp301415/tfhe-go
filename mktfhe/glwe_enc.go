@@ -3,25 +3,19 @@ package mktfhe
 import (
 	"github.com/sp301415/tfhe-go/math/num"
 	"github.com/sp301415/tfhe-go/math/poly"
-	"github.com/sp301415/tfhe-go/math/vec"
 	"github.com/sp301415/tfhe-go/tfhe"
 )
 
 // UniEncrypt encrypts integer messages to UniEncryption.
 func (e *Encryptor[T]) UniEncrypt(messages []int, gadgetParams tfhe.GadgetParameters[T]) UniEncryption[T] {
 	ctOut := NewUniEncryption(e.Params, gadgetParams)
-	e.UniEncryptTo(ctOut, messages, gadgetParams)
+	e.UniEncryptTo(ctOut, messages)
 	return ctOut
 }
 
 // UniEncryptTo encrypts integer messages to UniEncryption and writes it to ctOut.
-func (e *Encryptor[T]) UniEncryptTo(ctOut UniEncryption[T], messages []int, gadgetParams tfhe.GadgetParameters[T]) {
-	length := num.Min(e.Params.PolyRank(), len(messages))
-	for i := 0; i < length; i++ {
-		e.buf.ptGLWE.Value.Coeffs[i] = T(messages[i]) % e.Params.MessageModulus()
-	}
-	vec.Fill(e.buf.ptGLWE.Value.Coeffs[length:], 0)
-
+func (e *Encryptor[T]) UniEncryptTo(ctOut UniEncryption[T], messages []int) {
+	e.EncodeGLWECustomTo(e.buf.ptGLWE, messages, e.Params.MessageModulus(), 1)
 	e.UniEncryptPolyTo(ctOut, e.buf.ptGLWE.Value)
 }
 
@@ -83,6 +77,6 @@ func (e *Encryptor[T]) UniDecryptPolyTo(pOut poly.Poly[T], ct UniEncryption[T]) 
 	pOut.CopyFrom(ct.Value[0].Value[0].Value[0])
 	e.SubEncryptor.PolyEvaluator.ShortFFTPolyMulSubPolyTo(pOut, ct.Value[0].Value[0].Value[1], e.buf.auxFourierKey.Value[0])
 	for i := 0; i < e.Params.PolyRank(); i++ {
-		pOut.Coeffs[i] = num.DivRoundBits(pOut.Coeffs[i], ct.GadgetParams.LogFirstBaseQ())
+		pOut.Coeffs[i] = num.DivRoundBits(pOut.Coeffs[i], ct.GadgetParams.LogFirstBaseQ()) % ct.GadgetParams.Base()
 	}
 }

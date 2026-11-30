@@ -37,9 +37,9 @@ func AddTo[T num.Number](vOut, v0, v1 []T) {
 	M := (len(vOut) >> 3) << 3
 	L := unsafe.Sizeof(T(0))
 
-	rOut := unsafe.Pointer(&vOut[:1][0])
-	r0 := unsafe.Pointer(&v0[:1][0])
-	r1 := unsafe.Pointer(&v1[:1][0])
+	rOut := unsafe.Pointer((*[0]T)(vOut))
+	r0 := unsafe.Pointer((*[0]T)(v0))
+	r1 := unsafe.Pointer((*[0]T)(v1))
 
 	for i := 0; i < M; i += 8 {
 		wOut := (*[8]T)(unsafe.Add(rOut, uintptr(i)*L))
@@ -90,9 +90,9 @@ func SubTo[T num.Number](vOut, v0, v1 []T) {
 	M := (len(vOut) >> 3) << 3
 	L := unsafe.Sizeof(T(0))
 
-	rOut := unsafe.Pointer(&vOut[:1][0])
-	r0 := unsafe.Pointer(&v0[:1][0])
-	r1 := unsafe.Pointer(&v1[:1][0])
+	rOut := unsafe.Pointer((*[0]T)(vOut))
+	r0 := unsafe.Pointer((*[0]T)(v0))
+	r1 := unsafe.Pointer((*[0]T)(v1))
 
 	for i := 0; i < M; i += 8 {
 		wOut := (*[8]T)(unsafe.Add(rOut, uintptr(i)*L))
@@ -143,8 +143,8 @@ func ScalarMulTo[T num.Number](vOut, v []T, c T) {
 	M := (len(vOut) >> 3) << 3
 	L := unsafe.Sizeof(T(0))
 
-	rOut := unsafe.Pointer(&vOut[:1][0])
-	r := unsafe.Pointer(&v[:1][0])
+	rOut := unsafe.Pointer((*[0]T)(vOut))
+	r := unsafe.Pointer((*[0]T)(v))
 
 	for i := 0; i < M; i += 8 {
 		wOut := (*[8]T)(unsafe.Add(rOut, uintptr(i)*L))
@@ -194,8 +194,8 @@ func ScalarMulAddTo[T num.Number](vOut, v []T, c T) {
 	M := (len(vOut) >> 3) << 3
 	L := unsafe.Sizeof(T(0))
 
-	rOut := unsafe.Pointer(&vOut[:1][0])
-	r := unsafe.Pointer(&v[:1][0])
+	rOut := unsafe.Pointer((*[0]T)(vOut))
+	r := unsafe.Pointer((*[0]T)(v))
 
 	for i := 0; i < M; i += 8 {
 		wOut := (*[8]T)(unsafe.Add(rOut, uintptr(i)*L))
@@ -245,8 +245,8 @@ func ScalarMulSubTo[T num.Number](vOut, v []T, c T) {
 	M := (len(vOut) >> 3) << 3
 	L := unsafe.Sizeof(T(0))
 
-	rOut := unsafe.Pointer(&vOut[:1][0])
-	r := unsafe.Pointer(&v[:1][0])
+	rOut := unsafe.Pointer((*[0]T)(vOut))
+	r := unsafe.Pointer((*[0]T)(v))
 
 	for i := 0; i < M; i += 8 {
 		wOut := (*[8]T)(unsafe.Add(rOut, uintptr(i)*L))
@@ -296,9 +296,9 @@ func MulTo[T num.Number](vOut, v0, v1 []T) {
 	M := (len(vOut) >> 3) << 3
 	L := unsafe.Sizeof(T(0))
 
-	rOut := unsafe.Pointer(&vOut[:1][0])
-	r0 := unsafe.Pointer(&v0[:1][0])
-	r1 := unsafe.Pointer(&v1[:1][0])
+	rOut := unsafe.Pointer((*[0]T)(vOut))
+	r0 := unsafe.Pointer((*[0]T)(v0))
+	r1 := unsafe.Pointer((*[0]T)(v1))
 
 	for i := 0; i < M; i += 8 {
 		wOut := (*[8]T)(unsafe.Add(rOut, uintptr(i)*L))
@@ -349,9 +349,9 @@ func MulAddTo[T num.Number](vOut, v0, v1 []T) {
 	M := (len(vOut) >> 3) << 3
 	L := unsafe.Sizeof(T(0))
 
-	rOut := unsafe.Pointer(&vOut[:1][0])
-	r0 := unsafe.Pointer(&v0[:1][0])
-	r1 := unsafe.Pointer(&v1[:1][0])
+	rOut := unsafe.Pointer((*[0]T)(vOut))
+	r0 := unsafe.Pointer((*[0]T)(v0))
+	r1 := unsafe.Pointer((*[0]T)(v1))
 
 	for i := 0; i < M; i += 8 {
 		wOut := (*[8]T)(unsafe.Add(rOut, uintptr(i)*L))
@@ -402,9 +402,9 @@ func MulSubTo[T num.Number](vOut, v0, v1 []T) {
 	M := (len(vOut) >> 3) << 3
 	L := unsafe.Sizeof(T(0))
 
-	rOut := unsafe.Pointer(&vOut[:1][0])
-	r0 := unsafe.Pointer(&v0[:1][0])
-	r1 := unsafe.Pointer(&v1[:1][0])
+	rOut := unsafe.Pointer((*[0]T)(vOut))
+	r0 := unsafe.Pointer((*[0]T)(v0))
+	r1 := unsafe.Pointer((*[0]T)(v1))
 
 	for i := 0; i < M; i += 8 {
 		wOut := (*[8]T)(unsafe.Add(rOut, uintptr(i)*L))

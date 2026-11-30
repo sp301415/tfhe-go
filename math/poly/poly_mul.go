@@ -16,61 +16,54 @@ func (e *Evaluator[T]) MulPolyTo(pOut, p0, p1 Poly[T]) {
 	splitBits, splitCount := splitParameters[T](e.rank)
 
 	if splitCount == 1 {
-		fp0 := e.FwdFFT(p0)
-		fp1 := e.FwdFFT(p1)
-		e.MulFFTPolyTo(fp0, fp0, fp1)
-		e.InvFFTToUnsafe(pOut, fp0)
+		e.FwdFFTTo(e.buf.fpSplit[0], p0)
+		e.FwdFFTTo(e.buf.fpInv, p1)
+		e.MulFFTPolyTo(e.buf.fpSplit[0], e.buf.fpSplit[0], e.buf.fpInv)
+		e.InvFFTToUnsafe(pOut, e.buf.fpSplit[0])
 		return
 	}
 
-	fp0Split := make([]FFTPoly, splitCount)
-	fp1Split := make([]FFTPoly, splitCount)
-	fpOutSplit := make([]FFTPoly, splitCount)
-	for i := 0; i < splitCount; i++ {
-		fp0Split[i] = e.NewFFTPoly()
-		fp1Split[i] = e.NewFFTPoly()
-		fpOutSplit[i] = e.NewFFTPoly()
-	}
+	var splitChunk T = 1 << splitBits
+	splitMask := splitChunk - 1
 
-	if num.IsSigned[T]() {
-		var splitChunk T = 1 << splitBits
-		for i := 0; i < splitCount; i++ {
-			var splitLow T = 1 << (i * int(splitBits))
-			for j := 0; j < e.rank; j++ {
-				e.buf.pSplit.Coeffs[j] = (p0.Coeffs[j] / splitLow) % splitChunk
+	fpMulSplit := e.buf.fpMulSplit
+	for i := range fpMulSplit {
+		splitLowBits := i * int(splitBits)
+		if num.IsSigned[T]() {
+			var splitLow T = 1 << splitLowBits
+			for j, c := range p1.Coeffs {
+				e.buf.pSplit.Coeffs[j] = (c / splitLow) % splitChunk
 			}
-			e.FwdFFTTo(fp0Split[i], e.buf.pSplit)
-
-			for j := 0; j < e.rank; j++ {
-				e.buf.pSplit.Coeffs[j] = (p1.Coeffs[j] / splitLow) % splitChunk
+		} else {
+			for j, c := range p1.Coeffs {
+				e.buf.pSplit.Coeffs[j] = (c >> splitLowBits) & splitMask
 			}
-			e.FwdFFTTo(fp1Split[i], e.buf.pSplit)
 		}
-	} else {
-		var splitMask T = 1<<splitBits - 1
-		for i := 0; i < splitCount; i++ {
-			splitLowBits := i * int(splitBits)
-			for j := 0; j < e.rank; j++ {
-				e.buf.pSplit.Coeffs[j] = (p0.Coeffs[j] >> splitLowBits) & splitMask
-			}
-			e.FwdFFTTo(fp0Split[i], e.buf.pSplit)
-
-			for j := 0; j < e.rank; j++ {
-				e.buf.pSplit.Coeffs[j] = (p1.Coeffs[j] >> splitLowBits) & splitMask
-			}
-			e.FwdFFTTo(fp1Split[i], e.buf.pSplit)
-		}
+		e.FwdFFTTo(e.buf.fpSplit[i], e.buf.pSplit)
+		fpMulSplit[i].Clear()
 	}
 
 	for i := 0; i < splitCount; i++ {
+		splitLowBits := i * int(splitBits)
+		if num.IsSigned[T]() {
+			var splitLow T = 1 << splitLowBits
+			for j, c := range p0.Coeffs {
+				e.buf.pSplit.Coeffs[j] = (c / splitLow) % splitChunk
+			}
+		} else {
+			for j, c := range p0.Coeffs {
+				e.buf.pSplit.Coeffs[j] = (c >> splitLowBits) & splitMask
+			}
+		}
+		e.FwdFFTTo(e.buf.fp, e.buf.pSplit)
 		for j := 0; j < splitCount-i; j++ {
-			e.MulAddFFTPolyTo(fpOutSplit[i+j], fp0Split[i], fp1Split[j])
+			e.MulAddFFTPolyTo(fpMulSplit[i+j], e.buf.fp, e.buf.fpSplit[j])
 		}
 	}
 
-	e.InvFFTToUnsafe(pOut, fpOutSplit[0])
+	e.InvFFTToUnsafe(pOut, fpMulSplit[0])
 	for i := 1; i < splitCount; i++ {
-		e.InvFFTToUnsafe(e.buf.pSplit, fpOutSplit[i])
+		e.InvFFTToUnsafe(e.buf.pSplit, fpMulSplit[i])
 		splitLowBits := i * int(splitBits)
 		for j := 0; j < e.rank; j++ {
 			pOut.Coeffs[j] += e.buf.pSplit.Coeffs[j] << splitLowBits
@@ -85,61 +78,54 @@ func (e *Evaluator[T]) MulAddPolyTo(pOut, p0, p1 Poly[T]) {
 	splitBits, splitCount := splitParameters[T](e.rank)
 
 	if splitCount == 1 {
-		fp0 := e.FwdFFT(p0)
-		fp1 := e.FwdFFT(p1)
-		e.MulFFTPolyTo(fp0, fp0, fp1)
-		e.InvFFTAddToUnsafe(pOut, fp0)
+		e.FwdFFTTo(e.buf.fpSplit[0], p0)
+		e.FwdFFTTo(e.buf.fpInv, p1)
+		e.MulFFTPolyTo(e.buf.fpSplit[0], e.buf.fpSplit[0], e.buf.fpInv)
+		e.InvFFTAddToUnsafe(pOut, e.buf.fpSplit[0])
 		return
 	}
 
-	fp0Split := make([]FFTPoly, splitCount)
-	fp1Split := make([]FFTPoly, splitCount)
-	fpOutSplit := make([]FFTPoly, splitCount)
-	for i := 0; i < splitCount; i++ {
-		fp0Split[i] = e.NewFFTPoly()
-		fp1Split[i] = e.NewFFTPoly()
-		fpOutSplit[i] = e.NewFFTPoly()
-	}
+	var splitChunk T = 1 << splitBits
+	splitMask := splitChunk - 1
 
-	if num.IsSigned[T]() {
-		var splitChunk T = 1 << splitBits
-		for i := 0; i < splitCount; i++ {
-			var splitLow T = 1 << (i * int(splitBits))
-			for j := 0; j < e.rank; j++ {
-				e.buf.pSplit.Coeffs[j] = (p0.Coeffs[j] / splitLow) % splitChunk
+	fpMulSplit := e.buf.fpMulSplit
+	for i := range fpMulSplit {
+		splitLowBits := i * int(splitBits)
+		if num.IsSigned[T]() {
+			var splitLow T = 1 << splitLowBits
+			for j, c := range p1.Coeffs {
+				e.buf.pSplit.Coeffs[j] = (c / splitLow) % splitChunk
 			}
-			e.FwdFFTTo(fp0Split[i], e.buf.pSplit)
-
-			for j := 0; j < e.rank; j++ {
-				e.buf.pSplit.Coeffs[j] = (p1.Coeffs[j] / splitLow) % splitChunk
+		} else {
+			for j, c := range p1.Coeffs {
+				e.buf.pSplit.Coeffs[j] = (c >> splitLowBits) & splitMask
 			}
-			e.FwdFFTTo(fp1Split[i], e.buf.pSplit)
 		}
-	} else {
-		var splitMask T = 1<<splitBits - 1
-		for i := 0; i < splitCount; i++ {
-			splitLowBits := i * int(splitBits)
-			for j := 0; j < e.rank; j++ {
-				e.buf.pSplit.Coeffs[j] = (p0.Coeffs[j] >> splitLowBits) & splitMask
-			}
-			e.FwdFFTTo(fp0Split[i], e.buf.pSplit)
-
-			for j := 0; j < e.rank; j++ {
-				e.buf.pSplit.Coeffs[j] = (p1.Coeffs[j] >> splitLowBits) & splitMask
-			}
-			e.FwdFFTTo(fp1Split[i], e.buf.pSplit)
-		}
+		e.FwdFFTTo(e.buf.fpSplit[i], e.buf.pSplit)
+		fpMulSplit[i].Clear()
 	}
 
 	for i := 0; i < splitCount; i++ {
+		splitLowBits := i * int(splitBits)
+		if num.IsSigned[T]() {
+			var splitLow T = 1 << splitLowBits
+			for j, c := range p0.Coeffs {
+				e.buf.pSplit.Coeffs[j] = (c / splitLow) % splitChunk
+			}
+		} else {
+			for j, c := range p0.Coeffs {
+				e.buf.pSplit.Coeffs[j] = (c >> splitLowBits) & splitMask
+			}
+		}
+		e.FwdFFTTo(e.buf.fp, e.buf.pSplit)
 		for j := 0; j < splitCount-i; j++ {
-			e.MulAddFFTPolyTo(fpOutSplit[i+j], fp0Split[i], fp1Split[j])
+			e.MulAddFFTPolyTo(fpMulSplit[i+j], e.buf.fp, e.buf.fpSplit[j])
 		}
 	}
 
-	e.InvFFTAddToUnsafe(pOut, fpOutSplit[0])
+	e.InvFFTAddToUnsafe(pOut, fpMulSplit[0])
 	for i := 1; i < splitCount; i++ {
-		e.InvFFTToUnsafe(e.buf.pSplit, fpOutSplit[i])
+		e.InvFFTToUnsafe(e.buf.pSplit, fpMulSplit[i])
 		splitLowBits := i * int(splitBits)
 		for j := 0; j < e.rank; j++ {
 			pOut.Coeffs[j] += e.buf.pSplit.Coeffs[j] << splitLowBits
@@ -154,61 +140,54 @@ func (e *Evaluator[T]) MulSubPolyTo(pOut, p0, p1 Poly[T]) {
 	splitBits, splitCount := splitParameters[T](e.rank)
 
 	if splitCount == 1 {
-		fp0 := e.FwdFFT(p0)
-		fp1 := e.FwdFFT(p1)
-		e.MulFFTPolyTo(fp0, fp0, fp1)
-		e.InvFFTSubToUnsafe(pOut, fp0)
+		e.FwdFFTTo(e.buf.fpSplit[0], p0)
+		e.FwdFFTTo(e.buf.fpInv, p1)
+		e.MulFFTPolyTo(e.buf.fpSplit[0], e.buf.fpSplit[0], e.buf.fpInv)
+		e.InvFFTSubToUnsafe(pOut, e.buf.fpSplit[0])
 		return
 	}
 
-	fp0Split := make([]FFTPoly, splitCount)
-	fp1Split := make([]FFTPoly, splitCount)
-	fpOutSplit := make([]FFTPoly, splitCount)
-	for i := 0; i < splitCount; i++ {
-		fp0Split[i] = e.NewFFTPoly()
-		fp1Split[i] = e.NewFFTPoly()
-		fpOutSplit[i] = e.NewFFTPoly()
-	}
+	var splitChunk T = 1 << splitBits
+	splitMask := splitChunk - 1
 
-	if num.IsSigned[T]() {
-		var splitChunk T = 1 << splitBits
-		for i := 0; i < splitCount; i++ {
-			var splitLow T = 1 << (i * int(splitBits))
-			for j := 0; j < e.rank; j++ {
-				e.buf.pSplit.Coeffs[j] = (p0.Coeffs[j] / splitLow) % splitChunk
+	fpMulSplit := e.buf.fpMulSplit
+	for i := range fpMulSplit {
+		splitLowBits := i * int(splitBits)
+		if num.IsSigned[T]() {
+			var splitLow T = 1 << splitLowBits
+			for j, c := range p1.Coeffs {
+				e.buf.pSplit.Coeffs[j] = (c / splitLow) % splitChunk
 			}
-			e.FwdFFTTo(fp0Split[i], e.buf.pSplit)
-
-			for j := 0; j < e.rank; j++ {
-				e.buf.pSplit.Coeffs[j] = (p1.Coeffs[j] / splitLow) % splitChunk
+		} else {
+			for j, c := range p1.Coeffs {
+				e.buf.pSplit.Coeffs[j] = (c >> splitLowBits) & splitMask
 			}
-			e.FwdFFTTo(fp1Split[i], e.buf.pSplit)
 		}
-	} else {
-		var splitMask T = 1<<splitBits - 1
-		for i := 0; i < splitCount; i++ {
-			splitLowBits := i * int(splitBits)
-			for j := 0; j < e.rank; j++ {
-				e.buf.pSplit.Coeffs[j] = (p0.Coeffs[j] >> splitLowBits) & splitMask
-			}
-			e.FwdFFTTo(fp0Split[i], e.buf.pSplit)
-
-			for j := 0; j < e.rank; j++ {
-				e.buf.pSplit.Coeffs[j] = (p1.Coeffs[j] >> splitLowBits) & splitMask
-			}
-			e.FwdFFTTo(fp1Split[i], e.buf.pSplit)
-		}
+		e.FwdFFTTo(e.buf.fpSplit[i], e.buf.pSplit)
+		fpMulSplit[i].Clear()
 	}
 
 	for i := 0; i < splitCount; i++ {
+		splitLowBits := i * int(splitBits)
+		if num.IsSigned[T]() {
+			var splitLow T = 1 << splitLowBits
+			for j, c := range p0.Coeffs {
+				e.buf.pSplit.Coeffs[j] = (c / splitLow) % splitChunk
+			}
+		} else {
+			for j, c := range p0.Coeffs {
+				e.buf.pSplit.Coeffs[j] = (c >> splitLowBits) & splitMask
+			}
+		}
+		e.FwdFFTTo(e.buf.fp, e.buf.pSplit)
 		for j := 0; j < splitCount-i; j++ {
-			e.MulAddFFTPolyTo(fpOutSplit[i+j], fp0Split[i], fp1Split[j])
+			e.MulAddFFTPolyTo(fpMulSplit[i+j], e.buf.fp, e.buf.fpSplit[j])
 		}
 	}
 
-	e.InvFFTSubToUnsafe(pOut, fpOutSplit[0])
+	e.InvFFTSubToUnsafe(pOut, fpMulSplit[0])
 	for i := 1; i < splitCount; i++ {
-		e.InvFFTToUnsafe(e.buf.pSplit, fpOutSplit[i])
+		e.InvFFTToUnsafe(e.buf.pSplit, fpMulSplit[i])
 		splitLowBits := i * int(splitBits)
 		for j := 0; j < e.rank; j++ {
 			pOut.Coeffs[j] -= e.buf.pSplit.Coeffs[j] << splitLowBits

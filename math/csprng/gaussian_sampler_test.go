@@ -21,7 +21,7 @@ func meanStdDev(v []float64) (mean, stdDev float64) {
 	for _, x := range v {
 		variance += (x - mean) * (x - mean)
 	}
-	stdDev = math.Sqrt(variance / float64(len(v)))
+	stdDev = math.Sqrt(variance / float64(len(v)-1))
 
 	return
 }
@@ -30,7 +30,7 @@ func TestGaussianSampler(t *testing.T) {
 	mean := 0.0
 	sigma := math.Exp2(16)
 
-	gs := csprng.NewGaussianSampler[int64]()
+	gs := csprng.NewGaussianSamplerWithSeed[int64]([]byte{})
 	samples := make([]int64, 1024)
 	gs.SampleVecTo(samples, sigma)
 	samplesFloat := vec.Cast[float64](samples)
@@ -38,9 +38,6 @@ func TestGaussianSampler(t *testing.T) {
 
 	k := 3.29 // From the GLITCH test suite
 	N := float64(len(samples))
-	meanBound := meanSample + k*stdDevSample/math.Sqrt(N)
-	stdDevBound := stdDevSample + k*stdDevSample/math.Sqrt(2*(N-1))
-
-	assert.GreaterOrEqual(t, meanBound, mean)
-	assert.GreaterOrEqual(t, stdDevBound, sigma)
+	assert.InDelta(t, mean, meanSample, k*sigma/math.Sqrt(N))
+	assert.InDelta(t, sigma, stdDevSample, k*sigma/math.Sqrt(2*(N-1)))
 }

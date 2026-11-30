@@ -45,7 +45,7 @@ func (e *ManyLUTEvaluator[T]) GenLUTFullTo(lutOut tfhe.LookUpTable[T], f []func(
 // GenLUTCustom generates a lookup table based on function f using custom messageModulus and scale.
 // Input and output of f is cut by messageModulus.
 //
-// Panics if len(f) > LUTCount.
+// Panics if len(f) > LUTCount or messageModulus is outside [1, LUTSize/LUTCount].
 func (e *ManyLUTEvaluator[T]) GenLUTCustom(f []func(int) int, messageModulus, scale T) tfhe.LookUpTable[T] {
 	lutOut := tfhe.NewLUT(e.Params.baseParams)
 	e.GenLUTCustomTo(lutOut, f, messageModulus, scale)
@@ -55,7 +55,7 @@ func (e *ManyLUTEvaluator[T]) GenLUTCustom(f []func(int) int, messageModulus, sc
 // GenLUTCustomTo generates a lookup table based on function f using custom messageModulus and scale and writes it to lutOut.
 // Input and output of f is cut by messageModulus.
 //
-// Panics if len(f) > LUTCount.
+// Panics if len(f) > LUTCount or messageModulus is outside [1, LUTSize/LUTCount].
 func (e *ManyLUTEvaluator[T]) GenLUTCustomTo(lutOut tfhe.LookUpTable[T], f []func(int) int, messageModulus, scale T) {
 	ff := make([]func(int) T, len(f))
 	for i := range f {
@@ -68,38 +68,41 @@ func (e *ManyLUTEvaluator[T]) GenLUTCustomTo(lutOut tfhe.LookUpTable[T], f []fun
 // GenLUTCustomFull generates a lookup table based on function f using custom messageModulus.
 // Output of f is encoded as-is.
 //
-// Panics if len(f) > LUTCount.
+// Panics if len(f) > LUTCount or messageModulus is outside [1, LUTSize/LUTCount].
 func (e *ManyLUTEvaluator[T]) GenLUTCustomFull(f []func(int) T, messageModulus T) tfhe.LookUpTable[T] {
 	lutOut := tfhe.NewLUT(e.Params.baseParams)
 	e.GenLUTCustomFullTo(lutOut, f, messageModulus)
 	return lutOut
 }
 
-// GenLUTCustomFullTo generates a lookup table based on function f using custom messageModulus and scale and writes it to lutOut.
+// GenLUTCustomFullTo generates a lookup table based on function f using custom messageModulus and writes it to lutOut.
 // Output of f is encoded as-is.
-//
-// Panics if len(f) > LUTCount.
 func (e *ManyLUTEvaluator[T]) GenLUTCustomFullTo(lutOut tfhe.LookUpTable[T], f []func(int) T, messageModulus T) {
 	if len(f) > e.Params.lutCount {
 		panic("Number of functions exceeds LUTCount")
 	}
 
+	groups := e.Params.baseParams.LUTSize() / e.Params.lutCount
+	if messageModulus == 0 || uint64(messageModulus) > uint64(groups) {
+		panic("MessageModulus outside ManyLUT capacity")
+	}
 	y := make([]T, e.Params.lutCount)
 
+	round := uint64(int(messageModulus) - 1 - (groups/2)%int(messageModulus))
 	for x := 0; x < int(messageModulus); x++ {
-		start := num.DivRound(x*e.Params.baseParams.LUTSize(), int(messageModulus))
-		end := num.DivRound((x+1)*e.Params.baseParams.LUTSize(), int(messageModulus))
+		start := int((uint64(x)*uint64(groups) + round) / uint64(messageModulus))
+		end := int((uint64(x+1)*uint64(groups) + round) / uint64(messageModulus))
 		for i := range f {
 			y[i] = f[i](x)
 		}
-		for xx := start; xx < end; xx += e.Params.lutCount {
+		for xx := start; xx < end; xx++ {
 			for i := 0; i < e.Params.lutCount; i++ {
-				lutOut.Value[0].Coeffs[xx+i] = y[i]
+				lutOut.Value[0].Coeffs[xx*e.Params.lutCount+i] = y[i]
 			}
 		}
 	}
 
-	offset := num.DivRound(e.Params.baseParams.LUTSize(), int(2*messageModulus))
+	offset := (groups / 2 / int(messageModulus)) * e.Params.lutCount
 	vec.RotateInPlace(lutOut.Value[0].Coeffs, -offset)
 	for i := e.Params.baseParams.LUTSize() - offset; i < e.Params.baseParams.LUTSize(); i++ {
 		lutOut.Value[0].Coeffs[i] = -lutOut.Value[0].Coeffs[i]

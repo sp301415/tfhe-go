@@ -35,9 +35,17 @@ func (e *Encoder[T]) EncodeLWE(message int) LWEPlaintext[T] {
 //
 // If MessageModulus = 0, then no modulus reduction is performed.
 func (e *Encoder[T]) EncodeLWECustom(message int, messageModulus, scale T) LWEPlaintext[T] {
-	encoded := T(message)
-	if messageModulus != 0 {
-		encoded %= messageModulus
+	if messageModulus == 0 {
+		return LWEPlaintext[T]{Value: T(message) * scale}
+	}
+
+	if message >= 0 {
+		return LWEPlaintext[T]{Value: T(uint64(message)%uint64(messageModulus)) * scale}
+	}
+
+	encoded := T(-uint64(message) % uint64(messageModulus))
+	if encoded != 0 {
+		encoded = messageModulus - encoded
 	}
 	return LWEPlaintext[T]{Value: encoded * scale}
 }
@@ -101,11 +109,7 @@ func (e *Encoder[T]) EncodeGLWECustom(messages []int, messageModulus, scale T) G
 func (e *Encoder[T]) EncodeGLWECustomTo(ptOut GLWEPlaintext[T], messages []int, messageModulus, scale T) {
 	length := num.Min(e.Params.polyRank, len(messages))
 	for i := 0; i < length; i++ {
-		ptOut.Value.Coeffs[i] = T(messages[i])
-		if messageModulus != 0 {
-			ptOut.Value.Coeffs[i] %= messageModulus
-		}
-		ptOut.Value.Coeffs[i] *= scale
+		ptOut.Value.Coeffs[i] = e.EncodeLWECustom(messages[i], messageModulus, scale).Value
 	}
 	vec.Fill(ptOut.Value.Coeffs[length:], 0)
 }

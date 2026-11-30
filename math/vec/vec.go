@@ -65,7 +65,6 @@ func CastTo[TOut, TIn num.Real](vOut []TOut, v []TIn) {
 
 // Rotate rotates v l times to the right.
 // If l < 0, then it rotates the vector l times to the left.
-// If Abs(l) > len(s), it may panic.
 func Rotate[T any](v []T, l int) []T {
 	vOut := make([]T, len(v))
 	RotateTo(vOut, v, l)
@@ -80,10 +79,13 @@ func Rotate[T any](v []T, l int) []T {
 func RotateTo[T any](vOut, v []T, l int) {
 	checkLength(len(vOut), len(v))
 
+	if len(v) == 0 {
+		return
+	}
+
+	l %= len(v)
 	if l < 0 {
-		l = len(v) - ((-l) % len(v))
-	} else {
-		l %= len(v)
+		l += len(v)
 	}
 
 	copy(vOut[l:], v)
@@ -91,12 +93,15 @@ func RotateTo[T any](vOut, v []T, l int) {
 }
 
 // RotateInPlace rotates v l times to the right in-place.
-// If l < 0, then it rotates the vector l times to the left.
+// A negative l rotates to the left.
 func RotateInPlace[T any](v []T, l int) {
+	if len(v) == 0 {
+		return
+	}
+
+	l %= len(v)
 	if l < 0 {
-		l = len(v) - ((-l) % len(v))
-	} else {
-		l %= len(v)
+		l += len(v)
 	}
 
 	ReverseInPlace(v)
@@ -131,7 +136,13 @@ func ReverseInPlace[T any](v []T) {
 }
 
 // BitReverseInPlace reorders v into bit-reversal order in-place.
+//
+// Panics when len(v) is not power-of-two.
 func BitReverseInPlace[T any](v []T) {
+	if !num.IsPowerOfTwo(len(v)) {
+		panic("len(v) should be power-of-two")
+	}
+
 	var bit, j int
 	for i := 1; i < len(v); i++ {
 		bit = len(v) >> 1

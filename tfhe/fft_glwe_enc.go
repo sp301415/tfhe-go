@@ -3,17 +3,19 @@ package tfhe
 import (
 	"github.com/sp301415/tfhe-go/math/num"
 	"github.com/sp301415/tfhe-go/math/poly"
-	"github.com/sp301415/tfhe-go/math/vec"
 )
 
 // EncryptFFTGLWE encodes and encrypts integer messages to FFTGLWE ciphertext.
 func (e *Encryptor[T]) EncryptFFTGLWE(messages []int) FFTGLWECiphertext[T] {
-	return e.EncryptFFTGLWEPlaintext(e.EncodeGLWE(messages))
+	ctOut := NewFFTGLWECiphertext(e.Params)
+	e.EncryptFFTGLWETo(ctOut, messages)
+	return ctOut
 }
 
 // EncryptFFTGLWETo encodes and encrypts integer messages to FFTGLWE ciphertext and writes it to ctOut.
 func (e *Encryptor[T]) EncryptFFTGLWETo(ctOut FFTGLWECiphertext[T], messages []int) {
-	e.EncryptFFTGLWEPlaintextTo(ctOut, e.EncodeGLWE(messages))
+	e.EncodeGLWETo(e.buf.ptGLWE, messages)
+	e.EncryptFFTGLWEPlaintextTo(ctOut, e.buf.ptGLWE)
 }
 
 // EncryptFFTGLWEPlaintext encrypts GLWE plaintext to FFTGLWE ciphertext.
@@ -31,12 +33,14 @@ func (e *Encryptor[T]) EncryptFFTGLWEPlaintextTo(ctOut FFTGLWECiphertext[T], pt 
 
 // DecryptFFTGLWE decrypts and decodes FFTGLWE ciphertext to integer message.
 func (e *Encryptor[T]) DecryptFFTGLWE(ct FFTGLWECiphertext[T]) []int {
-	return e.DecodeGLWE(e.DecryptFFTGLWEPhase(ct))
+	e.DecryptFFTGLWEPhaseTo(e.buf.ptGLWE, ct)
+	return e.DecodeGLWE(e.buf.ptGLWE)
 }
 
 // DecryptFFTGLWETo decrypts and decodes FFTGLWE ciphertext to integer message and writes it to messagesOut.
 func (e *Encryptor[T]) DecryptFFTGLWETo(messagesOut []int, ct FFTGLWECiphertext[T]) {
-	e.DecodeGLWETo(messagesOut, e.DecryptFFTGLWEPhase(ct))
+	e.DecryptFFTGLWEPhaseTo(e.buf.ptGLWE, ct)
+	e.DecodeGLWETo(messagesOut, e.buf.ptGLWE)
 }
 
 // DecryptFFTGLWEPhase decrypts FFTGLWE ciphertext to GLWE plaintext including errors.
@@ -61,12 +65,7 @@ func (e *Encryptor[T]) EncryptFFTGLev(messages []int, gadgetParams GadgetParamet
 
 // EncryptFFTGLevTo encrypts integer message to FFTGLev ciphertext and writes it to ctOut.
 func (e *Encryptor[T]) EncryptFFTGLevTo(ctOut FFTGLevCiphertext[T], messages []int) {
-	length := num.Min(e.Params.polyRank, len(messages))
-	for i := 0; i < length; i++ {
-		e.buf.ptGLWE.Value.Coeffs[i] = T(messages[i]) % e.Params.messageModulus
-	}
-	vec.Fill(e.buf.ptGLWE.Value.Coeffs[length:], 0)
-
+	e.EncodeGLWECustomTo(e.buf.ptGLWE, messages, e.Params.messageModulus, 1)
 	e.EncryptFFTGLevPolyTo(ctOut, e.buf.ptGLWE.Value)
 }
 
@@ -127,12 +126,7 @@ func (e *Encryptor[T]) EncryptFFTGGSW(messages []int, gadgetParams GadgetParamet
 
 // EncryptFFTGGSWTo encrypts integer message to FFTGGSW ciphertext and writes it to ctOut.
 func (e *Encryptor[T]) EncryptFFTGGSWTo(ctOut FFTGGSWCiphertext[T], messages []int) {
-	length := num.Min(e.Params.polyRank, len(messages))
-	for i := 0; i < length; i++ {
-		e.buf.ptGLWE.Value.Coeffs[i] = T(messages[i]) % e.Params.messageModulus
-	}
-	vec.Fill(e.buf.ptGLWE.Value.Coeffs[length:], 0)
-
+	e.EncodeGLWECustomTo(e.buf.ptGLWE, messages, e.Params.messageModulus, 1)
 	e.EncryptFFTGGSWPolyTo(ctOut, e.buf.ptGLWE.Value)
 }
 
@@ -162,7 +156,7 @@ func (e *Encryptor[T]) DecryptFFTGGSW(ct FFTGGSWCiphertext[T]) []int {
 }
 
 // DecryptFFTGGSWTo decrypts FFTGGSW ciphertext to integer message and writes it to messagesOut.
-func (e *Encryptor[T]) DecryptFFTGGSWTo(ct FFTGGSWCiphertext[T], messagesOut []int) {
+func (e *Encryptor[T]) DecryptFFTGGSWTo(messagesOut []int, ct FFTGGSWCiphertext[T]) {
 	e.DecryptFFTGLevTo(messagesOut, ct.Value[0])
 }
 
@@ -172,6 +166,6 @@ func (e *Encryptor[T]) DecryptFFTGGSWPoly(ct FFTGGSWCiphertext[T]) poly.Poly[T] 
 }
 
 // DecryptFFTGGSWPolyTo decrypts FFTGGSW ciphertext to polynomial and writes it to pOut.
-func (e *Encryptor[T]) DecryptFFTGGSWPolyTo(ct FFTGGSWCiphertext[T], pOut poly.Poly[T]) {
+func (e *Encryptor[T]) DecryptFFTGGSWPolyTo(pOut poly.Poly[T], ct FFTGGSWCiphertext[T]) {
 	e.DecryptFFTGLevPolyTo(pOut, ct.Value[0])
 }

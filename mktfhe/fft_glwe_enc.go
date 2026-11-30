@@ -3,25 +3,19 @@ package mktfhe
 import (
 	"github.com/sp301415/tfhe-go/math/num"
 	"github.com/sp301415/tfhe-go/math/poly"
-	"github.com/sp301415/tfhe-go/math/vec"
 	"github.com/sp301415/tfhe-go/tfhe"
 )
 
 // FFTUniEncrypt encrypts integer messages to FFTUniEncryption.
 func (e *Encryptor[T]) FFTUniEncrypt(messages []int, gadgetParams tfhe.GadgetParameters[T]) FFTUniEncryption[T] {
 	ctOut := NewFFTUniEncryption(e.Params, gadgetParams)
-	e.FFTUniEncryptTo(ctOut, messages, gadgetParams)
+	e.FFTUniEncryptTo(ctOut, messages)
 	return ctOut
 }
 
 // FFTUniEncryptTo encrypts integer messages to FFTUniEncryption and writes it to ctOut.
-func (e *Encryptor[T]) FFTUniEncryptTo(ctOut FFTUniEncryption[T], messages []int, gadgetParams tfhe.GadgetParameters[T]) {
-	length := num.Min(e.Params.PolyRank(), len(messages))
-	for i := 0; i < length; i++ {
-		e.buf.ptGLWE.Value.Coeffs[i] = T(messages[i]) % e.Params.MessageModulus()
-	}
-	vec.Fill(e.buf.ptGLWE.Value.Coeffs[length:], 0)
-
+func (e *Encryptor[T]) FFTUniEncryptTo(ctOut FFTUniEncryption[T], messages []int) {
+	e.EncodeGLWECustomTo(e.buf.ptGLWE, messages, e.Params.MessageModulus(), 1)
 	e.FFTUniEncryptPolyTo(ctOut, e.buf.ptGLWE.Value)
 }
 
@@ -87,6 +81,6 @@ func (e *Encryptor[T]) FFTUniDecryptPolyTo(pOut poly.Poly[T], ct FFTUniEncryptio
 	pOut.CopyFrom(e.buf.ctSubGLWE.Value[0])
 	e.SubEncryptor.PolyEvaluator.ShortFFTPolyMulSubPolyTo(pOut, e.buf.ctSubGLWE.Value[1], e.buf.auxFourierKey.Value[0])
 	for i := 0; i < e.Params.PolyRank(); i++ {
-		pOut.Coeffs[i] = num.DivRoundBits(pOut.Coeffs[i], ct.GadgetParams.LogFirstBaseQ())
+		pOut.Coeffs[i] = num.DivRoundBits(pOut.Coeffs[i], ct.GadgetParams.LogFirstBaseQ()) % ct.GadgetParams.Base()
 	}
 }

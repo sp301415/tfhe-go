@@ -356,7 +356,7 @@ func (e *Evaluator[T]) blindRotateOriginalTo(ctOut GLWECiphertext[T], ct LWECiph
 	}
 }
 
-// DefaultKeySwitch performs the keyswitching using evaulater's evaluation key.
+// DefaultKeySwitch performs the keyswitching using evaluator's evaluation key.
 // Input ciphertext should be of length GLWEDimension + 1.
 // Output ciphertext will be of length LWEDimension + 1.
 func (e *Evaluator[T]) DefaultKeySwitch(ct LWECiphertext[T]) LWECiphertext[T] {
@@ -365,7 +365,7 @@ func (e *Evaluator[T]) DefaultKeySwitch(ct LWECiphertext[T]) LWECiphertext[T] {
 	return ctOut
 }
 
-// DefaultKeySwitchTo performs the keyswitching using evaulater's evaluation key.
+// DefaultKeySwitchTo performs the keyswitching using evaluator's evaluation key.
 // Input ciphertext should be of length GLWEDimension + 1.
 // Output ciphertext should be of length LWEDimension + 1.
 func (e *Evaluator[T]) DefaultKeySwitchTo(ctOut, ct LWECiphertext[T]) {

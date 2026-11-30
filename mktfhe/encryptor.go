@@ -49,9 +49,11 @@ type encryptorBuffer[T tfhe.TorusInt] struct {
 }
 
 // NewEncryptor creates a new [Encryptor].
+//
+// Panics if idx is outside [0, PartyCount).
 func NewEncryptor[T tfhe.TorusInt](params Parameters[T], idx int, crsSeed []byte) *Encryptor[T] {
-	if idx > params.partyCount {
-		panic("index larger than PartyCount")
+	if idx < 0 || idx >= params.partyCount {
+		panic("party index out of range")
 	}
 
 	s := csprng.NewUniformSamplerWithSeed[T](crsSeed)
@@ -81,10 +83,10 @@ func NewEncryptor[T tfhe.TorusInt](params Parameters[T], idx int, crsSeed []byte
 
 // NewEncryptorWithKey creates a new [Encryptor] with a given key.
 //
-// Panics if the index is larger than PartyCount.
+// Panics if idx is outside [0, PartyCount).
 func NewEncryptorWithKey[T tfhe.TorusInt](params Parameters[T], idx int, crsSeed []byte, sk tfhe.SecretKey[T]) *Encryptor[T] {
-	if idx > params.partyCount {
-		panic("index larger than PartyCount")
+	if idx < 0 || idx >= params.partyCount {
+		panic("party index out of range")
 	}
 
 	s := csprng.NewUniformSamplerWithSeed[T](crsSeed)
@@ -211,12 +213,15 @@ func (e *Encryptor[T]) EncryptGLWEBody(ct GLWECiphertext[T]) {
 
 // EncryptFFTGLWE encodes and encrypts integer messages to FFTGLWE ciphertext.
 func (e *Encryptor[T]) EncryptFFTGLWE(messages []int) FFTGLWECiphertext[T] {
-	return e.EncryptFFTGLWEPlaintext(e.EncodeGLWE(messages))
+	ctOut := NewFFTGLWECiphertext(e.Params)
+	e.EncryptFFTGLWETo(ctOut, messages)
+	return ctOut
 }
 
 // EncryptFFTGLWETo encodes and encrypts integer messages to FFTGLWE ciphertext and writes it to ctOut.
 func (e *Encryptor[T]) EncryptFFTGLWETo(ctOut FFTGLWECiphertext[T], messages []int) {
-	e.EncryptFFTGLWEPlaintextTo(ctOut, e.EncodeGLWE(messages))
+	e.EncodeGLWETo(e.buf.ptGLWE, messages)
+	e.EncryptFFTGLWEPlaintextTo(ctOut, e.buf.ptGLWE)
 }
 
 // EncryptFFTGLWEPlaintext encrypts GLWE plaintext to FFTGLWE ciphertext.

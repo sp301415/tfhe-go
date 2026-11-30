@@ -24,7 +24,7 @@ func NewGaussianSampler[T num.Integer]() *GaussianSampler[T] {
 // NewGaussianSamplerWithSeed creates a new [GaussianSampler] with a user-supplied seed.
 //
 // Panics when AES initialization fails.
-func NewGaussianSamplerWithSeed[T num.Integer](seed []byte, stdDev float64) *GaussianSampler[T] {
+func NewGaussianSamplerWithSeed[T num.Integer](seed []byte) *GaussianSampler[T] {
 	return &GaussianSampler[T]{
 		baseSampler: NewUniformSamplerWithSeed[uint32](seed),
 	}
@@ -59,8 +59,12 @@ func (s *GaussianSampler[T]) normFloat() float64 {
 
 		if i == 0 {
 			for {
-				x = -rnInv * math.Log(s.uniformFloat())
-				y = -math.Log(s.uniformFloat())
+				ux, uy := s.uniformFloat(), s.uniformFloat()
+				if ux == 0 || uy == 0 {
+					continue
+				}
+				x = -rnInv * math.Log(ux)
+				y = -math.Log(uy)
 				if y+y >= x*x {
 					break
 				}

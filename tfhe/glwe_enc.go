@@ -3,7 +3,6 @@ package tfhe
 import (
 	"github.com/sp301415/tfhe-go/math/num"
 	"github.com/sp301415/tfhe-go/math/poly"
-	"github.com/sp301415/tfhe-go/math/vec"
 )
 
 // EncryptGLWE encodes and encrypts integer messages to GLWE ciphertext.
@@ -79,12 +78,7 @@ func (e *Encryptor[T]) EncryptGLev(messages []int, gadgetParams GadgetParameters
 
 // EncryptGLevTo encrypts integer message to GLev ciphertext and writes it to ctOut.
 func (e *Encryptor[T]) EncryptGLevTo(ctOut GLevCiphertext[T], messages []int) {
-	length := num.Min(e.Params.polyRank, len(messages))
-	for i := 0; i < length; i++ {
-		e.buf.ptGLWE.Value.Coeffs[i] = T(messages[i]) % e.Params.messageModulus
-	}
-	vec.Fill(e.buf.ptGLWE.Value.Coeffs[length:], 0)
-
+	e.EncodeGLWECustomTo(e.buf.ptGLWE, messages, e.Params.messageModulus, 1)
 	e.EncryptGLevPolyTo(ctOut, e.buf.ptGLWE.Value)
 }
 
@@ -137,23 +131,14 @@ func (e *Encryptor[T]) DecryptGLevPolyTo(pOut poly.Poly[T], ct GLevCiphertext[T]
 
 // EncryptGGSW encrypts integer message to GGSW ciphertext.
 func (e *Encryptor[T]) EncryptGGSW(messages []int, gadgetParams GadgetParameters[T]) GGSWCiphertext[T] {
-	length := num.Min(e.Params.polyRank, len(messages))
-	for i := 0; i < length; i++ {
-		e.buf.ptGLWE.Value.Coeffs[i] = T(messages[i]) % e.Params.messageModulus
-	}
-	vec.Fill(e.buf.ptGLWE.Value.Coeffs[length:], 0)
-
-	return e.EncryptGGSWPoly(e.buf.ptGLWE.Value, gadgetParams)
+	ctOut := NewGGSWCiphertext(e.Params, gadgetParams)
+	e.EncryptGGSWTo(ctOut, messages)
+	return ctOut
 }
 
 // EncryptGGSWTo encrypts integer message to GGSW ciphertext and writes it to ctOut.
 func (e *Encryptor[T]) EncryptGGSWTo(ctOut GGSWCiphertext[T], messages []int) {
-	length := num.Min(e.Params.polyRank, len(messages))
-	for i := 0; i < length; i++ {
-		e.buf.ptGLWE.Value.Coeffs[i] = T(messages[i]) % e.Params.messageModulus
-	}
-	vec.Fill(e.buf.ptGLWE.Value.Coeffs[length:], 0)
-
+	e.EncodeGLWECustomTo(e.buf.ptGLWE, messages, e.Params.messageModulus, 1)
 	e.EncryptGGSWPolyTo(ctOut, e.buf.ptGLWE.Value)
 }
 

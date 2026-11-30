@@ -25,29 +25,41 @@ type CDTSampler[T num.Integer] struct {
 	center float64
 	stdDev float64
 
-	table  []uint64
+	table  []uint64 // Inclusive lower bound of each bucket.
 	offset int64
 }
 
 // NewCDTSampler creates a new [CDTSampler].
+// Panics if stdDev is not positive and finite.
 func NewCDTSampler[T num.Integer](center float64, stdDev float64) *CDTSampler[T] {
+	if !(stdDev > 0) || math.IsInf(stdDev, 1) {
+		panic("standard deviation must be positive and finite")
+	}
+
 	cFloor := math.Floor(center)
 	cFrac := center - cFloor
 
-	tailLo := int64(math.Floor(center - GaussianTailCut*stdDev))
-	tailHi := int64(math.Ceil(center + GaussianTailCut*stdDev))
+	tailLo := int64(math.Floor(cFrac - GaussianTailCut*stdDev))
+	tailHi := int64(math.Ceil(cFrac + GaussianTailCut*stdDev))
 	tableSize := tailHi - tailLo + 1
 
-	table := make([]uint64, tableSize)
-	cdf := 0.0
-	for i, x := 0, tailLo; x <= tailHi; i, x = i+1, x+1 {
-		xf := float64(x)
-		cdf += math.Exp(-(xf-cFrac)*(xf-cFrac)/(2*stdDev*stdDev)) / (math.Sqrt(2*math.Pi) * stdDev)
-		if cdf >= 1 {
-			table[i] = math.MaxUint64
-		} else {
-			table[i] = uint64(cdf * math.MaxUint64)
+	cRound := math.Round(cFrac)
+	tablePre := make([]float64, tableSize)
+	total := 0.0
+	for i := range tablePre {
+		x := float64(tailLo + int64(i))
+		delta := (x - cRound) * (x + cRound - 2*cFrac) // (x-cFrac)^2 - (cRound-cFrac)^2
+		tablePre[i] = total
+		total += math.Exp(-0.5 * (delta / stdDev) / stdDev)
+	}
+
+	table := make([]uint64, 0, len(tablePre))
+	for i := range tablePre {
+		frac := tablePre[i] / total
+		if frac >= 1 {
+			break
 		}
+		table = append(table, uint64(frac*0x1p64))
 	}
 
 	return &CDTSampler[T]{
@@ -77,7 +89,7 @@ func (s *CDTSampler[T]) Sample() T {
 
 	x := sort.Search(len(s.table), func(i int) bool {
 		return s.table[i] > r
-	})
+	}) - 1
 
 	return T(int64(x) + s.offset)
 }

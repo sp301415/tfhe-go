@@ -51,7 +51,6 @@ type circuitBootstrapBuffer[T tfhe.TorusInt] struct {
 }
 
 // NewCircuitBootstrapper creates a new [CircuitBootstrapper].
-// For circuit bootstrapping, we need a relin key and Galois keys for LWE to GLWE.
 func NewCircuitBootstrapper[T tfhe.TorusInt](params CircuitBootstrapParameters[T], evk tfhe.EvaluationKey[T], cbk CircuitBootstrapKey[T]) *CircuitBootstrapper[T] {
 	decomposer := tfhe.NewDecomposer[T](params.BaseParams().PolyRank())
 	decomposer.PolyBuffer(params.schemeSwitchParameters)

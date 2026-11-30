@@ -72,10 +72,12 @@ type evaluatorBuffer[T num.Integer] struct {
 	// fpInv is the InvFFT value of fp.
 	fpInv FFTPoly
 
-	// pSplit is the split value of p0 in [Evaluator.ShortFFTPolyMul].
+	// pSplit is a split polynomial.
 	pSplit Poly[T]
-	// fpSplit is the fourier transformed pSplit in [Evaluator.ShortFFTPolyMul].
+	// fpSplit holds the Fourier splits of one operand.
 	fpSplit []FFTPoly
+	// fpMulSplit holds the accumulated Fourier splits of a full product.
+	fpMulSplit []FFTPoly
 }
 
 // NewEvaluator creates a new [Evaluator].
@@ -167,11 +169,24 @@ func splitParamsShort[T num.Integer](N int) (splitBits T, splitCount int) {
 
 // newEvaluatorBuffer creates a new [evaluatorBuffer].
 func newEvaluatorBuffer[T num.Integer](N int) evaluatorBuffer[T] {
-	_, splitCount := splitParamsShort[T](N)
+	_, splitCount := splitParameters[T](N)
+	_, splitCountShort := splitParamsShort[T](N)
+	fpSplitCount := splitCount
+	if splitCountShort > fpSplitCount {
+		fpSplitCount = splitCountShort
+	}
 
-	fpShortSplit := make([]FFTPoly, splitCount)
-	for i := 0; i < splitCount; i++ {
-		fpShortSplit[i] = NewFFTPoly(N)
+	fpSplit := make([]FFTPoly, fpSplitCount)
+	for i := range fpSplit {
+		fpSplit[i] = NewFFTPoly(N)
+	}
+
+	var fpMulSplit []FFTPoly
+	if splitCount > 1 {
+		fpMulSplit = make([]FFTPoly, splitCount)
+		for i := range fpMulSplit {
+			fpMulSplit[i] = NewFFTPoly(N)
+		}
 	}
 
 	return evaluatorBuffer[T]{
@@ -181,8 +196,9 @@ func newEvaluatorBuffer[T num.Integer](N int) evaluatorBuffer[T] {
 		fp:    NewFFTPoly(N),
 		fpInv: NewFFTPoly(N),
 
-		pSplit:  NewPoly[T](N),
-		fpSplit: fpShortSplit,
+		pSplit:     NewPoly[T](N),
+		fpSplit:    fpSplit,
+		fpMulSplit: fpMulSplit,
 	}
 }
 

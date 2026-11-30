@@ -27,11 +27,11 @@ type Number interface {
 }
 
 // Abs returns the absolute value of x.
-func Abs[T Real](x T) T {
+func Abs[T Integer](x T) uint64 {
 	if x < 0 {
-		return -x
+		return uint64(^x) + 1
 	}
-	return x
+	return uint64(x)
 }
 
 // MaxT returns the maximum possible value of type T in uint64.
@@ -126,10 +126,23 @@ func Log2[T Integer](x T) int {
 
 // DivRound returns round(x/y).
 func DivRound[T Integer](x, y T) T {
-	return T(math.Round(float64(x) / float64(y)))
+	q := x / y
+	r := x % y
+
+	rr := Abs(r)
+	yy := Abs(y)
+
+	if (x < 0) == (y < 0) {
+		if rr >= yy-rr {
+			q++
+		}
+	} else if rr > yy-rr {
+		q--
+	}
+	return q
 }
 
-// DivRoundBits is a bit-optimzed version of RoundRatio: it returns round(x/2^bits).
+// DivRoundBits returns round(x/2^bits)
 //
 // It only produces correct results for 0 <= bits < sizeT.
 // If bits < 0, it panics.
@@ -187,7 +200,7 @@ func MinN[T Real](x ...T) T {
 	return min
 }
 
-// Sqrt returns floor(sqrt2(x)). Panics if x < 0.
+// Sqrt returns floor(sqrt(x)). Panics if x < 0.
 func Sqrt[T Integer](x T) T {
 	if x < 0 {
 		panic("negative sqrt undefined")
@@ -213,8 +226,17 @@ func Sqrt[T Integer](x T) T {
 	return T(c)
 }
 
+// mulMod returns x*y mod m without overflowing the product.
+func mulMod(x, y, m uint64) uint64 {
+	hi, lo := bits.Mul64(x, y)
+	if hi == 0 {
+		return lo % m
+	}
+	return bits.Rem64(hi, lo, m)
+}
+
 // ModInverse returns the modular inverse of x modulo m.
-// Output is always positive.
+// Output is in [0, m).
 // Panics if m <= 0 or x and m are not coprime.
 func ModInverse[T Integer](x, m T) T {
 	if m <= 0 {
@@ -227,26 +249,29 @@ func ModInverse[T Integer](x, m T) T {
 	}
 
 	a, b := x, m
-	u, v := T(1), T(0)
+	u, v := T(1)%m, T(0)
 	for b != 0 {
 		q := a / b
-		a, b = b, a-q*b
-		u, v = v, u-q*v
+		a, b = b, a%b
+
+		q = T(mulMod(uint64(q), uint64(v), uint64(m)))
+		if u < q {
+			u += m - q
+		} else {
+			u -= q
+		}
+		u, v = v, u
 	}
 
 	if a != 1 {
 		panic("modular inverse does not exist")
 	}
 
-	u %= m
-	if u < 0 {
-		u += m
-	}
 	return u
 }
 
 // ModExp returns x^y mod m.
-// Output is always positive.
+// Output is in [0, m).
 // Panics if m <= 0.
 //
 // If y < 0, it returns (x^-1)^(-y) mod m.
@@ -256,12 +281,10 @@ func ModExp[T Integer](x, y, m T) T {
 		panic("modulus not positive")
 	}
 
-	switch {
-	case y < 0:
+	y64 := uint64(y)
+	if y < 0 {
 		x = ModInverse(x, m)
-		y = -y
-	case y == 0:
-		return 1
+		y64 = -y64
 	}
 
 	x %= m
@@ -269,17 +292,14 @@ func ModExp[T Integer](x, y, m T) T {
 		x += m
 	}
 
-	res := T(1)
-	for y > 0 {
-		if y&1 == 1 {
-			res = (res * x) % m
+	x64, m64 := uint64(x), uint64(m)
+	r := uint64(1) % m64
+	for y64 > 0 {
+		if y64&1 == 1 {
+			r = mulMod(r, x64, m64)
 		}
-		x = (x * x) % m
-		y >>= 1
+		x64 = mulMod(x64, x64, m64)
+		y64 >>= 1
 	}
-
-	if res < 0 {
-		res += m
-	}
-	return res
+	return T(r)
 }

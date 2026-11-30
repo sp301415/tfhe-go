@@ -43,11 +43,15 @@ func (e *PublicEncryptor[T]) EncryptLWEBody(ct LWECiphertext[T]) {
 	e.FwdFFTGLWESecretKeyTo(e.buf.auxFourierKey, e.buf.auxKey)
 
 	ctGLWE := make([]poly.Poly[T], e.Params.glweRank)
-	for i := 0; i < e.Params.glweRank; i++ {
-		ctGLWE[i] = poly.Poly[T]{Coeffs: ct.Value[1+i*e.Params.polyRank : 1+(i+1)*e.Params.polyRank]}
+	for j := 0; j < e.Params.glweRank; j++ {
+		ctGLWE[j] = poly.Poly[T]{Coeffs: ct.Value[1+j*e.Params.polyRank : 1+(j+1)*e.Params.polyRank]}
 	}
 
-	for i := 0; i < e.Params.glweRank; i++ {
+	for j := 0; j < e.Params.glweRank; j++ {
+		e.PolyEvaluator.ShortFFTPolyMulPolyTo(ctGLWE[j], e.PublicKey.LWEKey.Value[0].Value[j+1], e.buf.auxFourierKey.Value[0])
+	}
+
+	for i := 1; i < e.Params.glweRank; i++ {
 		for j := 0; j < e.Params.glweRank; j++ {
 			e.PolyEvaluator.ShortFFTPolyMulAddPolyTo(ctGLWE[j], e.PublicKey.LWEKey.Value[i].Value[j+1], e.buf.auxFourierKey.Value[i])
 		}

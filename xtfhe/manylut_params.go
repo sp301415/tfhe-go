@@ -7,13 +7,12 @@ import (
 
 // ManyLUTParametersLiteral is a structure for PBSManyLUT Parameters.
 //
-// PolyRank does not equal LUTSize.
+// PolyRank must equal LUTSize.
 type ManyLUTParametersLiteral[T tfhe.TorusInt] struct {
 	// BaseParams is the base parameter set for this ManyLUTParametersLiteral.
 	BaseParams tfhe.ParametersLiteral[T]
 
 	// LUTCount is the number of LUTs that can be evaluated at once.
-	// LUTCount must be a power of 2.
 	LUTCount int
 }
 
@@ -28,6 +27,8 @@ func (p ManyLUTParametersLiteral[T]) Compile() ManyLUTParameters[T] {
 		panic("PolyRank does not equal LUTSize")
 	case !num.IsPowerOfTwo(p.LUTCount):
 		panic("lutCount not power of two")
+	case baseParams.MessageModulus() == 0 || uint64(baseParams.MessageModulus()) > uint64(baseParams.LUTSize()/p.LUTCount):
+		panic("MessageModulus outside ManyLUT capacity")
 	}
 
 	return ManyLUTParameters[T]{

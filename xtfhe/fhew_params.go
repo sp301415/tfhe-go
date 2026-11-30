@@ -9,13 +9,13 @@ import (
 
 // FHEWParametersLiteral is a structure for FHEW Parameters.
 //
-// BlockSize must be 1, and PolyRank does not equal LUTSize.
+// BlockSize must be 1, and PolyRank must equal LUTSize.
 type FHEWParametersLiteral[T tfhe.TorusInt] struct {
 	// BaseParams is the base parameter set for this FHEWParametersLiteral.
 	BaseParams tfhe.ParametersLiteral[T]
 
 	// SecretKeyStdDev is the standard deviation of the secret key.
-	// Must be smaller than 2^[poly.ShortLogBound] / 8Q.
+	// Must be at most 2^[poly.ShortLogBound] / ([GaussianTailCut] * Q).
 	SecretKeyStdDev float64
 
 	// WindowSize is the window size for the FHEW blind rotation.
@@ -57,7 +57,7 @@ type FHEWParameters[T tfhe.TorusInt] struct {
 	baseParams tfhe.Parameters[T]
 
 	// SecretKeyStdDev is the standard deviation of the secret key.
-	// Must be smaller than 2^[poly.ShortLogBound] / 8Q.
+	// Must be at most 2^[poly.ShortLogBound] / ([GaussianTailCut] * Q).
 	secretKeyStdDev float64
 
 	// WindowSize is the window size for the FHEW blind rotation.

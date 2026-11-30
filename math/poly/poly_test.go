@@ -24,14 +24,16 @@ func BenchmarkOps(b *testing.B) {
 
 			p0 := pev.NewPoly()
 			p1 := pev.NewPoly()
+			pBin := pev.NewPoly()
 			pOut := pev.NewPoly()
 
 			for i := 0; i < pev.Rank(); i++ {
 				p0.Coeffs[i] = r.Uint64()
 				p1.Coeffs[i] = r.Uint64()
+				pBin.Coeffs[i] = r.Uint64() % 2
 			}
 
-			fp := pev.FwdFFT(p0)
+			fpBin := pev.FwdFFT(pBin)
 
 			b.Run("Add", func(b *testing.B) {
 				for i := 0; i < b.N; i++ {
@@ -47,7 +49,7 @@ func BenchmarkOps(b *testing.B) {
 
 			b.Run("BinaryMul", func(b *testing.B) {
 				for i := 0; i < b.N; i++ {
-					pev.ShortFFTPolyMulPolyTo(pOut, p0, fp)
+					pev.ShortFFTPolyMulPolyTo(pOut, p0, fpBin)
 				}
 			})
 

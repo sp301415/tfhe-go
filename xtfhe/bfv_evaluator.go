@@ -78,7 +78,7 @@ func (e *BFVEvaluator[T]) SafeCopy() *BFVEvaluator[T] {
 }
 
 // Tensor computes the tensor product of two ciphertexts.
-// ctOut has GLWERank = params.GLWERank + (params.GLWERank + 3) / 2.
+// ctOut has GLWERank = params.GLWERank * (params.GLWERank + 3) / 2.
 func (e *BFVEvaluator[T]) Tensor(ct0, ct1 tfhe.GLWECiphertext[T]) tfhe.GLWECiphertext[T] {
 	tensorRank := e.Params.GLWERank() * (e.Params.GLWERank() + 3) / 2
 	ctOut := tfhe.NewGLWECiphertextCustom[T](tensorRank, e.Params.PolyRank())
@@ -87,7 +87,7 @@ func (e *BFVEvaluator[T]) Tensor(ct0, ct1 tfhe.GLWECiphertext[T]) tfhe.GLWECiphe
 }
 
 // TensorTo computes the tensor product of two ciphertexts and assigns the result to ctOut.
-// ctOut should have GLWERank = params.GLWERank + (params.GLWERank + 3) / 2.
+// ctOut should have GLWERank = params.GLWERank * (params.GLWERank + 3) / 2.
 func (e *BFVEvaluator[T]) TensorTo(ctOut, ct0, ct1 tfhe.GLWECiphertext[T]) {
 	e.Evaluator.FwdFFTGLWECiphertextTo(e.buf.ctFFTMul[0], ct0)
 	e.Evaluator.FwdFFTGLWECiphertextTo(e.buf.ctFFTMul[1], ct1)
@@ -106,12 +106,12 @@ func (e *BFVEvaluator[T]) TensorTo(ctOut, ct0, ct1 tfhe.GLWECiphertext[T]) {
 	tensorRank := e.Params.GLWERank() * (e.Params.GLWERank() + 3) / 2
 	for i := 0; i < tensorRank+1; i++ {
 		e.PolyEvaluator.FloatMulFFTPolyTo(e.buf.ctFFTTensor.Value[i], e.buf.ctFFTTensor.Value[i], 1/float64(e.Params.Scale()))
-		e.PolyEvaluator.InvFFTToUnsafe(e.buf.ctTensor.Value[i], e.buf.ctFFTTensor.Value[i])
+		e.PolyEvaluator.InvFFTToUnsafe(ctOut.Value[i], e.buf.ctFFTTensor.Value[i])
 	}
 }
 
 // Relinearize relinearizes a tensor product of two ciphertexts.
-// ct should have GLWERank = params.GLWERank + (params.GLWERank + 3) / 2.
+// ct should have GLWERank = params.GLWERank * (params.GLWERank + 3) / 2.
 func (e *BFVEvaluator[T]) Relinearize(ct tfhe.GLWECiphertext[T]) tfhe.GLWECiphertext[T] {
 	ctOut := tfhe.NewGLWECiphertext(e.Params)
 	e.RelinearizeTo(ctOut, ct)
@@ -119,14 +119,14 @@ func (e *BFVEvaluator[T]) Relinearize(ct tfhe.GLWECiphertext[T]) tfhe.GLWECipher
 }
 
 // RelinearizeTo relinearizes a tensor product of two ciphertexts and assigns the result to ctOut.
-// ct should have GLWERank = params.GLWERank + (params.GLWERank + 3) / 2.
+// ct should have GLWERank = params.GLWERank * (params.GLWERank + 3) / 2.
 func (e *BFVEvaluator[T]) RelinearizeTo(ctOut, ct tfhe.GLWECiphertext[T]) {
 	tensorRank := e.Params.GLWERank() * (e.Params.GLWERank() + 3) / 2
 	for i := 0; i < e.Params.GLWERank()+1; i++ {
-		ctOut.Value[i].CopyFrom(e.buf.ctTensor.Value[i])
+		ctOut.Value[i].CopyFrom(ct.Value[i])
 	}
 	for i, ii := e.Params.GLWERank()+1, 0; i < tensorRank+1; i, ii = i+1, ii+1 {
-		e.Evaluator.GadgetProdAddGLWETo(ctOut, e.EvalKey.RelinKey.Value[ii], e.buf.ctTensor.Value[i])
+		e.Evaluator.GadgetProdAddGLWETo(ctOut, e.EvalKey.RelinKey.Value[ii], ct.Value[i])
 	}
 }
 

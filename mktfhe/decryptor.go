@@ -51,12 +51,15 @@ type decryptorBuffer[T tfhe.TorusInt] struct {
 }
 
 // NewDecryptor creates a new [Decryptor].
-// Only indices between 0 and params.PartyCount is valid for sk.
+// Only party indices in [0, PartyCount) are valid for sk.
 func NewDecryptor[T tfhe.TorusInt](params Parameters[T], sk map[int]tfhe.SecretKey[T]) *Decryptor[T] {
-	subEncs := make([]*tfhe.Encryptor[T], len(sk))
-	subKeys := make([]tfhe.SecretKey[T], len(sk))
-	partyBitMap := make([]bool, params.PartyCount())
+	subEncs := make([]*tfhe.Encryptor[T], params.partyCount)
+	subKeys := make([]tfhe.SecretKey[T], params.partyCount)
+	partyBitMap := make([]bool, params.partyCount)
 	for i := range sk {
+		if i < 0 || i >= params.partyCount {
+			panic("party index out of range")
+		}
 		subEncs[i] = tfhe.NewEncryptorWithKey(params.subParams, sk[i])
 		subKeys[i] = sk[i]
 		partyBitMap[i] = true
@@ -89,7 +92,12 @@ func newDecryptorBuffer[T tfhe.TorusInt](params Parameters[T]) decryptorBuffer[T
 
 // AddSecretKey adds a secret key to this Decryptor.
 // If a secret key of a given index already exists, it is overwritten.
+// Panics if idx is outside [0, PartyCount).
 func (d *Decryptor[T]) AddSecretKey(idx int, sk tfhe.SecretKey[T]) {
+	if idx < 0 || idx >= d.Params.partyCount {
+		panic("party index out of range")
+	}
+
 	d.SubDecryptors[idx] = tfhe.NewEncryptorWithKey(d.Params.subParams, sk)
 	d.SecretKeys[idx] = sk
 	d.PartyBitMap[idx] = true
@@ -114,7 +122,7 @@ func (d *Decryptor[T]) SafeCopy() *Decryptor[T] {
 
 		SecretKeys: vec.Copy(d.SecretKeys),
 
-		buf: d.buf,
+		buf: newDecryptorBuffer(d.Params),
 	}
 }
 
@@ -168,12 +176,14 @@ func (d *Decryptor[T]) DecryptGLWEPhaseTo(ptOut tfhe.GLWEPlaintext[T], ct GLWECi
 
 // DecryptFFTGLWE decrypts and decodes FFTGLWE ciphertext to integer message.
 func (d *Decryptor[T]) DecryptFFTGLWE(ct FFTGLWECiphertext[T]) []int {
-	return d.DecodeGLWE(d.DecryptFFTGLWEPhase(ct))
+	d.DecryptFFTGLWEPhaseTo(d.buf.ptGLWE, ct)
+	return d.DecodeGLWE(d.buf.ptGLWE)
 }
 
 // DecryptFFTGLWETo decrypts and decodes FFTGLWE ciphertext to integer message and writes it to messagesOut.
 func (d *Decryptor[T]) DecryptFFTGLWETo(messagesOut []int, ct FFTGLWECiphertext[T]) {
-	d.DecodeGLWETo(messagesOut, d.DecryptFFTGLWEPhase(ct))
+	d.DecryptFFTGLWEPhaseTo(d.buf.ptGLWE, ct)
+	d.DecodeGLWETo(messagesOut, d.buf.ptGLWE)
 }
 
 // DecryptFFTGLWEPhase decrypts FFTGLWE ciphertext to GLWE plaintext.

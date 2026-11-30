@@ -38,9 +38,11 @@ type publicEncryptorBuffer[T tfhe.TorusInt] struct {
 }
 
 // NewPublicEncryptor creates a new [PublicEncryptor].
+//
+// Panics if idx is outside [0, PartyCount).
 func NewPublicEncryptor[T tfhe.TorusInt](params Parameters[T], idx int, publicKey tfhe.PublicKey[T]) *PublicEncryptor[T] {
-	if idx > params.partyCount {
-		panic("index larger than PartyCount")
+	if idx < 0 || idx >= params.partyCount {
+		panic("party index out of range")
 	}
 
 	return &PublicEncryptor[T]{
@@ -153,12 +155,15 @@ func (e *PublicEncryptor[T]) EncryptGLWEBody(ct GLWECiphertext[T]) {
 
 // EncryptFFTGLWE encodes and encrypts integer messages to FFTGLWE ciphertext.
 func (e *PublicEncryptor[T]) EncryptFFTGLWE(messages []int) FFTGLWECiphertext[T] {
-	return e.EncryptFFTGLWEPlaintext(e.EncodeGLWE(messages))
+	ctOut := NewFFTGLWECiphertext(e.Params)
+	e.EncryptFFTGLWETo(ctOut, messages)
+	return ctOut
 }
 
 // EncryptFFTGLWETo encodes and encrypts integer messages to FFTGLWE ciphertext and writes it to ctOut.
 func (e *PublicEncryptor[T]) EncryptFFTGLWETo(ctOut FFTGLWECiphertext[T], messages []int) {
-	e.EncryptFFTGLWEPlaintextTo(ctOut, e.EncodeGLWE(messages))
+	e.EncodeGLWETo(e.buf.ptGLWE, messages)
+	e.EncryptFFTGLWEPlaintextTo(ctOut, e.buf.ptGLWE)
 }
 
 // EncryptFFTGLWEPlaintext encrypts GLWE plaintext to FFTGLWE ciphertext.

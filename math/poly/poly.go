@@ -61,7 +61,7 @@ func (p Poly[T]) Equals(p0 Poly[T]) bool {
 	return vec.Equals(p.Coeffs, p0.Coeffs)
 }
 
-// FFTPoly is a fourier transformed polynomial over C[X]/(X^N/2 + 1).
+// FFTPoly is a fourier transformed polynomial over C[X]/(X^N/2 - i).
 // This corresponds to a polynomial over Z_Q[X]/(X^N + 1).
 type FFTPoly struct {
 	// Coeffs is represented as float-4 complex vector
@@ -119,11 +119,15 @@ func (p FFTPoly) Equals(p0 FFTPoly) bool {
 	return vec.Equals(p.Coeffs, p0.Coeffs)
 }
 
-// Approx checks if p0 is approximately equal with p,
-// with a difference smaller than eps.
+// Approx checks if p and p0 have the same rank and each pair of
+// corresponding coefficients differs by at most eps.
 func (p FFTPoly) Approx(p0 FFTPoly, eps float64) bool {
+	if p.Rank() != p0.Rank() {
+		return false
+	}
+
 	for i := range p.Coeffs {
-		if math.Abs(p.Coeffs[i]-p0.Coeffs[i]) > eps {
+		if !(math.Abs(p.Coeffs[i]-p0.Coeffs[i]) <= eps) {
 			return false
 		}
 	}
